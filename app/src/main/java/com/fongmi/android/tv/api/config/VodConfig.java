@@ -131,14 +131,16 @@ public class VodConfig extends BaseConfig {
         });
     }
 
-    private void checkSilentUpdate(Config config) {
+    private void checkSilentUpdate(int id, Config config) {
         try {
+            if (currentTaskId() != id || !config.equals(this.config)) return;
             String json = Decoder.getJson(UrlUtil.convert(config.getUrl()), TAG);
             if (TextUtils.isEmpty(json)) return;
             if (Crypto.md5(config.getJson()).equals(Crypto.md5(json))) return;
             JsonObject object = Json.parse(json).getAsJsonObject();
             String spider = Json.safeString(object, "spider");
             if (!TextUtils.isEmpty(spider)) BaseLoader.get().checkJar(spider);
+            if (currentTaskId() != id || !config.equals(this.config)) return;
             config.setJson(json);
             config.update();
             hasPendingUpdate = true;
@@ -151,7 +153,8 @@ public class VodConfig extends BaseConfig {
     protected void load(Config config) throws Throwable {
         if (!TextUtils.isEmpty(config.getJson())) {
             checkJson(config, Json.parse(config.getJson()).getAsJsonObject());
-            Task.execute(() -> checkSilentUpdate(config));
+            int id = currentTaskId();
+            Task.execute(() -> checkSilentUpdate(id, config));
             return;
         }
         try {
@@ -190,7 +193,8 @@ public class VodConfig extends BaseConfig {
         for (Depot item : items) configs.add(Config.find(item, VOD));
         if (configs.isEmpty()) throw new Exception("Depot urls is empty");
         load(this.config = configs.get(0));
-        Config.delete(config.getUrl());
+        if (this.config != null) this.config.update();
+        Config.delete(config.getUrl(), VOD);
     }
 
     private void parseConfig(Config config, JsonObject object) {
@@ -217,9 +221,7 @@ public class VodConfig extends BaseConfig {
 
     private void initLive(Config config, JsonObject object) {
         if (Json.isEmpty(object, "lives")) return;
-        Config temp = Config.find(config, LIVE).save();
-        boolean sync = LiveConfig.get().needSync(config.getUrl());
-        if (sync) LiveConfig.get().config(temp.update()).parse(object);
+        LiveConfig.get().sync(config, object);
     }
 
     private void initWall(Config config, JsonObject object) {

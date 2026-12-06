@@ -126,7 +126,11 @@ public class ConfigDialog extends BaseAlertDialog {
     private void onPositive(DialogInterface dialog, int which) {
         String url = binding.url.getText().toString().trim();
         String name = binding.name.getText().toString().trim();
-        if (edit) Config.find(ori, type).url(url).name(name).update();
+        if (edit) {
+            Config item = Config.find(ori, type).url(url).name(name);
+            if (!TextUtils.equals(ori, url)) item.json(null);
+            item.update();
+        }
         if (url.isEmpty()) Config.delete(ori, type);
         ((ConfigListener) requireParentFragment()).setConfig(Config.find(url, type));
         dismiss();

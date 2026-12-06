@@ -256,7 +256,8 @@ public class LiveActivity extends PlaybackActivity implements GroupAdapter.OnCli
 
     private void checkLive() {
         if (isEmpty()) {
-            LiveConfig.get().init().load(getCallback());
+            if (LiveConfig.hasUrl()) LiveConfig.get().load(getCallback());
+            else LiveConfig.get().init().load(getCallback());
         } else {
             getLive();
         }

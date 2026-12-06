@@ -79,18 +79,28 @@ public class LiveConfig extends BaseConfig {
         get().clear().config(config).load(callback);
     }
 
-    public LiveConfig init() {
+    public synchronized LiveConfig init() {
         return config(Config.live());
     }
 
-    public LiveConfig config(Config config) {
+    public synchronized LiveConfig config(Config config) {
         this.config = config;
-        if (config.isEmpty()) return this;
-        this.sync = config.getUrl().equals(VodConfig.getUrl());
+        this.sync = config != null && !config.isEmpty() && config.getUrl().equals(VodConfig.getUrl());
         return this;
     }
 
-    public LiveConfig clear() {
+    @Override
+    public synchronized Config getConfig() {
+        if (config == null) init();
+        return config;
+    }
+
+    @Override
+    public synchronized boolean needSync(String url) {
+        return super.needSync(url);
+    }
+
+    public synchronized LiveConfig clear() {
         ads = null;
         home = null;
         lives = null;
@@ -179,8 +189,9 @@ public class LiveConfig extends BaseConfig {
         List<Config> configs = new ArrayList<>();
         for (Depot item : items) configs.add(Config.find(item, LIVE));
         if (configs.isEmpty()) throw new Exception("Depot urls is empty");
-        load(this.config = configs.get(0));
-        Config.delete(config.getUrl());
+        load(config(configs.get(0)).getConfig());
+        if (this.config != null) this.config.update();
+        Config.delete(config.getUrl(), LIVE);
     }
 
     private void parseConfig(Config config, JsonObject object) {
@@ -188,8 +199,14 @@ public class LiveConfig extends BaseConfig {
         initLive(config, object);
     }
 
-    public void parse(JsonObject object) {
+    public synchronized void parse(JsonObject object) {
         initLive(getConfig(), object);
+    }
+
+    public synchronized void sync(Config vodConfig, JsonObject object) {
+        if (!needSync(vodConfig.getUrl())) return;
+        Config temp = Config.find(vodConfig, LIVE);
+        config(temp.update()).parse(object);
     }
 
     private void initList(JsonObject object) {
